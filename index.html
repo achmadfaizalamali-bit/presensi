@@ -102,6 +102,7 @@
                         Masuk ke Aplikasi
                     </button>
                 </form>
+                <p id="loginInfo" class="text-xs font-bold text-rose-600 text-center break-words"></p>
 
                 </div>
         </div>
@@ -1516,7 +1517,9 @@ async function load() {
 handleLogin = e => {
     e.preventDefault();
     const btn = e.target.querySelector('[type=submit]'); btn.disabled = true;
-    run((async () => {
+    const label = btn.textContent, info = $('loginInfo');
+    btn.textContent = 'Memproses...'; info.textContent = '';
+    (async () => {
         token = (await api('login', { username: $('loginUsername').value, password: $('loginPassword').value })).token;
         await load();
         $('loginPassword').value = '';
@@ -1530,7 +1533,7 @@ handleLogin = e => {
         $('userDisplayRole').textContent = `${me.jabatan} • NIP. ${me.nip}`;
         $('userDisplayName').closest('.flex').firstElementChild.textContent = me.name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
         refreshUserMapAndGPS();
-    })()).finally(() => btn.disabled = false);
+    })().catch(err => { info.textContent = 'Gagal masuk: ' + err.message; }).finally(() => { btn.disabled = false; btn.textContent = label; });
 };
 const oldLogout = logout;
 logout = () => { closeCode(); closeFaceModal(); token = ''; oldLogout(); };
