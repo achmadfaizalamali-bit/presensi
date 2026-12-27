@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Presensi Wajah &amp; GPS</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
@@ -46,6 +48,7 @@ video{display:block;width:100%;height:100%;object-fit:cover;border-radius:22px;b
 th{background:var(--paper);font-weight:600} td,th{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}
 td button{width:auto;padding:5px 12px;margin:2px;border-radius:8px}
 a{color:var(--blue);font-weight:600}
+#map{position:relative;z-index:0}
 #msg{position:fixed;z-index:9;left:16px;right:16px;bottom:16px;max-width:680px;margin:auto;background:var(--night);color:#fff;padding:14px;border-radius:14px;text-align:center;box-shadow:0 10px 30px rgba(16,27,61,.35)}
 [hidden]{display:none!important}
 label{display:block;margin-top:8px;font-weight:600;font-size:.85rem}
@@ -129,9 +132,8 @@ td{vertical-align:top}
 <div id="msg" hidden></div>
 
 <script>
-// ===== ISI DUA NILAI INI =====
+// ===== ISI NILAI INI =====
 const API_URL = "TEMPEL_URL_WEB_APP_APPS_SCRIPT";
-const MAPS_KEY = "TEMPEL_API_KEY_GOOGLE_MAPS";
 // =============================
 const MODELS="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model/";
 const $=id=>document.getElementById(id);
@@ -363,16 +365,20 @@ $("tUser").onclick=e=>{
 
 function setPoint(lat,lng){
   $("lLat").value=(+lat).toFixed(6);$("lLng").value=(+lng).toFixed(6);
-  if(marker){const p={lat:+lat,lng:+lng};marker.setPosition(p);map.panTo(p)}
+  if(marker){const p=[+lat,+lng];marker.setLatLng(p);lingkar.setLatLng(p).setRadius(+$("lRad").value||100);map.setView(p,Math.max(map.getZoom(),16))}
 }
-window.initMap=()=>{
-  const c={lat:-6.2,lng:106.816};
-  map=new google.maps.Map($("map"),{center:c,zoom:15});
-  marker=new google.maps.Marker({map,position:c});
-  map.addListener("click",e=>setPoint(e.latLng.lat(),e.latLng.lng()));
-};
-window.gm_authFailure=()=>say("API key Google Maps ditolak");
-function loadMap(){if(map)return;const s=document.createElement("script");s.src="https://maps.googleapis.com/maps/api/js?key="+MAPS_KEY+"&callback=initMap";document.head.appendChild(s)}
+let lingkar;
+function loadMap(){
+  if(map)return;
+  if(!window.L){say("Peta gagal dimuat, isi koordinat secara manual");return}
+  const c=[-6.2,106.816];
+  map=L.map("map").setView(c,15);
+  L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+  lingkar=L.circle(c,{radius:100}).addTo(map);
+  marker=L.circleMarker(c,{radius:8,color:"#d63d4a",fillOpacity:1}).addTo(map);
+  map.on("click",e=>setPoint(e.latlng.lat,e.latlng.lng));
+  $("lRad").oninput=()=>lingkar.setRadius(+$("lRad").value||0);
+}
 $("btnHere").onclick=e=>run(e.target,async()=>{const c=await gps();setPoint(c.latitude,c.longitude)});
 $("btnLoc").onclick=e=>run(e.target,async()=>{
   await adm("saveLoc",{id:locId,nama:$("lNama").value.trim(),lat:$("lLat").value,lng:$("lLng").value,radius:$("lRad").value});
@@ -395,7 +401,7 @@ function bukaTab(nama){
   for(const [k,ids] of Object.entries(TAB))ids.forEach(i=>$(i).closest("section").hidden=k!==nama);
   [...nav.children].forEach(b=>b.setAttribute("aria-pressed",b.textContent===nama));
   if(nama!=="Karyawan")stopCam();
-  if(nama==="Lokasi"&&map)map.setCenter(marker.getPosition());
+  if(nama==="Lokasi"&&map){map.invalidateSize();map.setView(marker.getLatLng())}
 }
 Object.keys(TAB).forEach(k=>{const b=document.createElement("button");b.type="button";b.textContent=k;b.onclick=()=>bukaTab(k);nav.appendChild(b)});
 bukaTab("Karyawan");

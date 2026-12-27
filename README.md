@@ -17,16 +17,13 @@
 5. **Deploy → New deployment → Web app**. *Execute as: Me*, *Who has access: Anyone*.
 6. Salin URL yang berakhiran `/exec`.
 
-### 2. Google Maps
-1. Di Google Cloud Console, buat project dan aktifkan billing.
-2. Aktifkan **Maps JavaScript API**, lalu buat **API key**.
-3. Batasi key: *Websites* = `https://USERNAME.github.io/*`, API = Maps JavaScript API.
+### 2. Peta
+Memakai OpenStreetMap, tanpa API key dan tanpa Google Cloud.
 
 ### 3. GitHub Pages
-1. Di `index.html`, isi dua baris ini:
+1. Di `index.html`, isi baris ini:
    ```js
    const API_URL = "URL /exec dari Apps Script";
-   const MAPS_KEY = "API key Google Maps";
    ```
 2. Buat repo, unggah `index.html`.
 3. **Settings → Pages → Deploy from a branch → main / (root) → Save**.
@@ -40,7 +37,7 @@
 ## Cara memperbarui
 - **`Code.gs` berubah:** tempel kode baru → jalankan `setup` → **Deploy → Manage deployments →
   Edit (pensil) → Version: New version → Deploy**. Dengan cara ini URL tetap sama.
-- **`index.html` berubah:** isi lagi `API_URL` dan `MAPS_KEY`, unggah ke GitHub,
+- **`index.html` berubah:** isi lagi `API_URL`, unggah ke GitHub,
   tunggu beberapa menit, lalu muat ulang halaman.
 
 ## Kalau bermasalah
@@ -50,7 +47,7 @@
 | "Terlalu banyak percobaan" | Tunggu 10 menit |
 | "Failed to fetch" | Periksa `API_URL` dan *Who has access: Anyone* |
 | Perubahan `Code.gs` tidak berefek | Deploy **New version** |
-| Peta tidak muncul | Periksa API key, billing, dan batasan domain |
+| Peta tidak muncul | Periksa koneksi internet lalu muat ulang halaman |
 | Kamera/GPS tidak jalan | Buka lewat `https`, izinkan di browser |
 | GPS kurang akurat | Pakai HP, aktifkan lokasi presisi, pindah ke tempat terbuka |
 | Wajah tidak cocok | Rekam ulang lewat tombol **Ubah** |
