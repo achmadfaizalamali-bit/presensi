@@ -116,11 +116,11 @@
         <header class="bg-gradient-to-r from-primary-700 to-brand-600 text-white px-4 pt-5 pb-12 rounded-b-[2rem] shadow-lg">
             <div class="max-w-lg mx-auto flex items-center justify-between gap-2">
                 <div class="flex items-center gap-3 min-w-0">
-                    <div class="w-11 h-11 rounded-full bg-white/20 border-2 border-white/50 flex items-center justify-center font-extrabold text-sm shrink-0">AF</div>
+                    <div class="w-11 h-11 rounded-full bg-white/20 border-2 border-white/50 flex items-center justify-center font-extrabold text-sm shrink-0" id="userInisial">-</div>
                     <div class="min-w-0">
                         <p class="text-[11px] text-blue-100">Selamat Datang,</p>
-                        <h2 id="userDisplayName" class="font-bold text-sm sm:text-base leading-tight truncate">Achmad Faizal Amali</h2>
-                        <p id="userDisplayRole" class="text-[11px] text-emerald-200 font-medium truncate">Staff IT &bull; NIP. 19950412 202203 1 004</p>
+                        <h2 id="userDisplayName" class="font-bold text-sm sm:text-base leading-tight truncate"></h2>
+                        <p id="userDisplayRole" class="text-[11px] text-emerald-200 font-medium truncate"></p>
                     </div>
                 </div>
                 <button type="button" onclick="logout()" class="p-3 rounded-xl bg-white/15 hover:bg-white/25 active:scale-95 transition shrink-0" title="Keluar">
@@ -1482,7 +1482,7 @@
     </script>
 <script>
 (()=>{
-const API_URL = "https://script.google.com/macros/s/AKfycbwWbyRExpJ7Z2kKPjjbmuX8c0lwD_CJ6gKV2SsR1CYRTOM-vL6l-0ojVAE6rAd0Kzk/exec";
+const API_URL = "TEMPEL_URL_WEB_APP_APPS_SCRIPT";
 const MODELS="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model/";
 const $=id=>document.getElementById(id);
 const esc=x=>String(x).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
@@ -1591,7 +1591,10 @@ function terdekat(){
 }
 async function muatUser(){
   const r=await api({action:"info",token});data.lokasi=r.lokasi;
-  const nama=appState.currentUser.name;
+  if(!r.profil)throw new Error("Code.gs belum diperbarui, deploy New version");
+  const nama=appState.currentUser.name=r.profil.nama;
+  $("userDisplayRole").textContent=(r.profil.jabatan||"-")+" \u2022 NIP. "+r.profil.nip;
+  $("userInisial").textContent=nama.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join("").toUpperCase();
   appState.sessions=sesiDari(r.sesi,r.jam);
   appState.attendanceRecords=r.hari.map(j=>({name:nama,date:TODAY_STR,sessionId:j}));
   appState.leaveRequests=r.izin.map(z=>({name:nama,type:z.jenis,date:z.mulai,reason:esc(z.alasan),status:z.status,proof:z.bukti||null}));

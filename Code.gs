@@ -218,7 +218,7 @@ const jamSesi = () => JSON.parse(PropertiesService.getScriptProperties().getProp
 function info(q) {
   const u = session(q.token);
   const tgl = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
-  return {sesi: daftarSesi(), jam: jamSesi(), hari: rows('Presensi').filter(p => String(p.nip) === String(u.nip) && p.tanggal === tgl).map(p => p.jenis), lokasi: rows('Lokasi'), izin: rows('Izin').filter(z => String(z.nip) === String(u.nip)).slice(-20).reverse()};
+  return {profil: {nama: u.nama, nip: String(u.nip), jabatan: u.jabatan}, sesi: daftarSesi(), jam: jamSesi(), hari: rows('Presensi').filter(p => String(p.nip) === String(u.nip) && p.tanggal === tgl).map(p => p.jenis), lokasi: rows('Lokasi'), izin: rows('Izin').filter(z => String(z.nip) === String(u.nip)).slice(-20).reverse()};
 }
 function ajukan(q) {
   const u = session(q.token), tglOk = t => /^\d{4}-\d{2}-\d{2}$/.test(t);
