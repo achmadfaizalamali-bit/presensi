@@ -117,8 +117,9 @@ function admin(q) {
   if (q.action === 'saveSesi') {
     const s = q.sesi;
     if (!Array.isArray(s) || s.length < 1 || s.length > 10 || new Set(s).size !== s.length ||
-        !s.every(n => /^[\w ]{1,20}$/.test(n))) fail('Isi 1-10 nama absen yang berbeda (huruf/angka)');
+        !s.every(n => /^[\w ]{1,40}$/.test(n))) fail('Isi 1-10 nama absen yang berbeda (huruf/angka)');
     PropertiesService.getScriptProperties().setProperty('SESI', JSON.stringify(s));
+    PropertiesService.getScriptProperties().setProperty('JAM', JSON.stringify(q.jam || {}));
     return {};
   }
   if (q.action === 'putus') {
@@ -130,6 +131,7 @@ function admin(q) {
   if (q.action === 'data') return {
     kantor: kantor(),
     sesi: daftarSesi(),
+    jam: jamSesi(),
     izin: rows('Izin').sort((a, b) => (b.status === 'Menunggu') - (a.status === 'Menunggu') || b._row - a._row).slice(0, 200),
     users: rows('Users').map(u => ({nip: String(u.nip), nama: u.nama, jabatan: u.jabatan})),
     lokasi: rows('Lokasi'),
@@ -167,7 +169,7 @@ function admin(q) {
       const hadir = Array.from(new Set(milik.map(p => p.tanggal)));
       const lengkap = hadir.filter(t => daftarSesi().every(s => milik.some(p => p.tanggal === t && p.jenis === s))).length;
       const jumlah = j => daftar.filter(d => d[2] === String(u.nip) && d[4] === j).length;
-      return [String(u.nip), u.nama, hadir.length, lengkap, hadir.length - lengkap, jumlah('Cuti'), jumlah('Izin Sakit')];
+      return [String(u.nip), u.nama, hadir.length, lengkap, hadir.length - lengkap, jumlah('Cuti Tahunan'), jumlah('Sakit'), jumlah('Izin Pribadi'), jumlah('Dinas Luar')];
     })};
   } else if (q.action === 'delUser') {
     const u = rows('Users').find(u => String(u.nip) === q.nip);
@@ -212,13 +214,15 @@ function logout(q) {
 }
 
 const daftarSesi = () => JSON.parse(PropertiesService.getScriptProperties().getProperty('SESI') || '["Masuk","Pulang"]');
+const jamSesi = () => JSON.parse(PropertiesService.getScriptProperties().getProperty('JAM') || '{}');
 function info(q) {
   const u = session(q.token);
-  return {sesi: daftarSesi(), lokasi: rows('Lokasi'), izin: rows('Izin').filter(z => String(z.nip) === String(u.nip)).slice(-20).reverse()};
+  const tgl = Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd');
+  return {sesi: daftarSesi(), jam: jamSesi(), hari: rows('Presensi').filter(p => String(p.nip) === String(u.nip) && p.tanggal === tgl).map(p => p.jenis), lokasi: rows('Lokasi'), izin: rows('Izin').filter(z => String(z.nip) === String(u.nip)).slice(-20).reverse()};
 }
 function ajukan(q) {
   const u = session(q.token), tglOk = t => /^\d{4}-\d{2}-\d{2}$/.test(t);
-  if (['Cuti', 'Izin Sakit'].indexOf(q.jenis) < 0 || !tglOk(q.mulai) || !tglOk(q.selesai) || q.selesai < q.mulai || !q.alasan)
+  if (['Sakit', 'Izin Pribadi', 'Cuti Tahunan', 'Dinas Luar'].indexOf(q.jenis) < 0 || !tglOk(q.mulai) || !tglOk(q.selesai) || q.selesai < q.mulai || !q.alasan)
     fail('Lengkapi jenis, tanggal, dan alasan dengan benar');
   if ((new Date(q.selesai) - new Date(q.mulai)) / 864e5 > 92) fail('Maksimal 3 bulan per pengajuan');
   if (rows('Izin').some(z => String(z.nip) === String(u.nip) && z.status !== 'Ditolak' && z.mulai <= q.selesai && z.selesai >= q.mulai))

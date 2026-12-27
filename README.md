@@ -61,3 +61,7 @@ Memakai OpenStreetMap, tanpa API key dan tanpa Google Cloud.
 - Verifikasi kedip dan GPS masih bisa diakali (video rekaman, *fake GPS*), jadi periksa
   foto bukti secara berkala.
 - Kalender hari libur perlu dicocokkan dengan SKB pemerintah.
+
+## Login
+- Admin: username `admin`, password = `ADMIN_PASS`.
+- Karyawan: username = NIP, password = PIN.
