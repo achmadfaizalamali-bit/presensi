@@ -1,6 +1,7 @@
 const SHEETS = {
   Users: ['nip','nama','jabatan','salt','hash','face','token'],
   Lokasi: ['id','nama','lat','lng','radius'],
+  Ket: ['tanggal','nip','sesi','ket'],
   Izin: ['id','diajukan','nip','nama','jenis','mulai','selesai','alasan','bukti','status'],
   Presensi: ['waktu','tanggal','nip','nama','jenis','lokasi','jarak','lat','lng','selisihWajah','foto']
 };
@@ -33,6 +34,7 @@ function hapusLama() {
       if (m) try { DriveApp.getFileById(m[0]).setTrashed(true); } catch (e) { console.warn(e.message); }
       sheet('Izin').deleteRow(z._row);
     });
+    rows('Ket').filter(k => String(k.tanggal) < batas).reverse().forEach(k => sheet('Ket').deleteRow(k._row));
     lama.reverse().forEach(p => {
       const m = /[-\w]{25,}/.exec(String(p.foto));
       if (m) try { DriveApp.getFileById(m[0]).setTrashed(true); } catch (e) { console.warn(e.message); }
@@ -128,6 +130,14 @@ function admin(q) {
     sheet('Izin').getRange(z._row, 10).setValue(q.status);
     return {};
   }
+  if (q.action === 'saveKet') {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(q.tanggal) || daftarSesi().indexOf(q.sesi) < 0 ||
+        !rows('Users').some(u => String(u.nip) === q.nip)) fail('Data keterangan tidak valid');
+    const lama = rows('Ket').find(k => k.tanggal === q.tanggal && String(k.nip) === q.nip && k.sesi === q.sesi);
+    if (lama) sheet('Ket').deleteRow(lama._row);
+    if (q.ket) sheet('Ket').appendRow(clean([q.tanggal, q.nip, q.sesi, String(q.ket).slice(0, 100)]));
+    return {};
+  }
   if (q.action === 'data') return {
     kantor: kantor(),
     sesi: daftarSesi(),
@@ -163,8 +173,14 @@ function admin(q) {
     });
     const daftar = Object.values(izin);
     detail.push.apply(detail, daftar);
+    const ket = rows('Ket').filter(k => String(k.tanggal).indexOf(q.bulan + '-') === 0)
+      .map(k => [k.tanggal, String(k.nip), k.sesi, k.ket]);
+    ket.forEach(k => {
+      const u = rows('Users').find(u => String(u.nip) === k[1]);
+      detail.push([k[0], '-', k[1], u ? u.nama : '-', k[2] + ': ' + k[3], '-', '-']);
+    });
     detail.sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1]));
-    return {kantor: kantor(), libur: hariLibur(q.bulan), detail: detail, rekap: rows('Users').map(u => {
+    return {ket: ket, kantor: kantor(), libur: hariLibur(q.bulan), detail: detail, rekap: rows('Users').map(u => {
       const milik = log.filter(p => String(p.nip) === String(u.nip));
       const hadir = Array.from(new Set(milik.map(p => p.tanggal)));
       const lengkap = hadir.filter(t => daftarSesi().every(s => milik.some(p => p.tanggal === t && p.jenis === s))).length;

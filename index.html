@@ -1482,7 +1482,7 @@
     </script>
 <script>
 (()=>{
-const API_URL = "https://script.google.com/macros/s/AKfycbxEkfHlOHGsNhe6krRB2m1jvt_H9PwsqrfE6FHFqbUtWZYfEva9RQ7qYHifmpykJo4/exec";
+const API_URL = "TEMPEL_URL_WEB_APP_APPS_SCRIPT";
 const MODELS="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model/";
 const $=id=>document.getElementById(id);
 const esc=x=>String(x).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
@@ -1615,7 +1615,7 @@ openFaceModal=id=>{
 };
 confirmAttendance=()=>kerja(async()=>{
   if(!cameraStream)throw new Error("Kamera belum siap");
-  await blink("cameraVideo");const face=await scan("cameraVideo"),foto=snap("cameraVideo"),c=await gps();
+  await geleng("cameraVideo");const face=await scan("cameraVideo"),foto=snap("cameraVideo"),c=await gps();
   const r=await api({action:"absen",token,jenis:appState.activeSessionId,face,foto,lat:c.latitude,lng:c.longitude,acc:c.accuracy});
   closeFaceModal();say(r.message,"success");await muatUser();
 });
@@ -1674,7 +1674,7 @@ const un=$("userUsernameInput");un.required=false;un.classList.add("hidden");
 un.insertAdjacentHTML("afterend",`<input id="uPin" type="password" inputmode="numeric" placeholder="PIN 6-12 angka" class="${C}">`);
 $("btnSubmitUser").insertAdjacentHTML("beforebegin",`<video id="uVid" muted playsinline class="hidden w-48 rounded-xl mx-auto"></video><button type="button" id="btnFace" class="${B}">Rekam wajah</button>`);
 $("btnFace").onclick=()=>kerja(async()=>{
-  wajah=null;await kamera($("uVid"));const a=[];
+  wajah=null;await kamera($("uVid"));await geleng("uVid");const a=[];
   for(let i=0;i<3;i++){say("Rekam "+(i+1)+" dari 3");await new Promise(r=>setTimeout(r,900));a.push(await scan("uVid"))}
   if(a.some(x=>faceapi.euclideanDistance(x,a[0])>0.45))throw new Error("Rekaman tidak konsisten, ulangi");
   wajah=a[0].map((_,i)=>(a[0][i]+a[1][i]+a[2][i])/3);matikan();$("uVid").classList.add("hidden");say("Wajah terekam","success");
@@ -1687,6 +1687,77 @@ document.querySelectorAll("[data-unduh]").forEach(b=>b.onclick=()=>kerja(async()
   await EKSPOR[b.dataset.unduh]({head:j==="rekap"?["NIP","Nama","Hadir","Lengkap","Tidak lengkap","Cuti","Sakit","Izin pribadi","Dinas luar"]:["Tanggal","Jam","NIP","Nama","Jenis","Lokasi","Jarak (m)"],
     rows:r[j],kantor:k,libur:r.libur,judul:(j==="rekap"?"Rekap":"Detail")+" Presensi "+bulan,file:j+"-presensi-"+bulan},k.logo?await muatGambar(k.logo):null);
 }));
+// ---- geleng kepala, rekap matriks, peta langsung
+async function geleng(id){
+  await ready;let a=false,b=false;const akhir=Date.now()+20000;
+  say("Hadap kamera, lalu gelengkan kepala ke kiri dan kanan");
+  while(Date.now()<akhir){
+    if(!cameraStream?.active)throw new Error("Pemindaian dibatalkan");
+    const f=await faceapi.detectSingleFace($(id),new faceapi.TinyFaceDetectorOptions({inputSize:224})).withFaceLandmarks();
+    if(f){const p=f.landmarks.positions,r=(p[30].x-p[0].x)/(p[16].x-p[0].x);
+      if(r<0.38)a=true;if(r>0.62)b=true;
+      if(a&&b&&r>0.44&&r<0.56){say("Bagus, tahan sebentar");await new Promise(x=>setTimeout(x,400));return}}
+    await new Promise(x=>setTimeout(x,40));
+  }
+  throw new Error("Gelengan tidak terdeteksi, coba lagi");
+}
+openFaceModal=id=>{
+  appState.activeSessionId=id;$("faceModalSessionLabel").textContent=id;
+  $("faceModal").classList.remove("hidden");$("faceModal").classList.add("flex");$("selfieCanvas").classList.add("hidden");
+  $("cameraHint").textContent="Gelengkan kepala, presensi tersimpan otomatis";
+  kamera($("cameraVideo")).then(confirmAttendance).catch(gagal);
+};
+document.querySelector('[onclick="confirmAttendance()"]').textContent="Ulangi pindai";
+
+let ket=[],matriks=[];
+$("rekapSummaryText").closest("section").classList.add("hidden");
+$("rekapSummaryText").closest("section").insertAdjacentHTML("beforebegin",`<section class="bg-white rounded-2xl p-3 border"><h3 class="font-bold text-sm">Rekap absensi</h3><div class="flex gap-2"><select id="mMode" class="${C}"><option value="hari">Harian</option><option value="bulan">Bulanan</option></select><input id="mTgl" type="date" class="${C}" value="${TODAY_STR}"><input id="mBln" type="month" class="${C} hidden" value="${TODAY_STR.slice(0,7)}"></div><div style="overflow:auto;max-height:65vh"><table id="mTabel" class="w-full text-xs" style="white-space:nowrap"></table></div></section>`);
+async function gambarMatriks(){
+  const hari=$("mMode").value==="hari",bln=hari?$("mTgl").value.slice(0,7):$("mBln").value;
+  $("mTgl").classList.toggle("hidden",!hari);$("mBln").classList.toggle("hidden",hari);
+  if(!bln)return;
+  const r=await adm("rekap",{bulan:bln});ket=r.ket;
+  const akhir=new Date(+bln.slice(0,4),+bln.slice(5),0).getDate();
+  const tgl=hari?[$("mTgl").value]:Array.from({length:akhir},(_,i)=>bln+"-"+String(akhir-i).padStart(2,"0")).filter(t=>t<=TODAY_STR);
+  const sesi=appState.sessions.map(x=>x.name),cuti=["Sakit","Izin Pribadi","Cuti Tahunan","Dinas Luar"];
+  const td=x=>`<td class="p-2 border">${x}</td>`;matriks=[];
+  let h="<tr>"+["Tanggal","Nama",...sesi].map(x=>`<th class="p-2 border bg-slate-100">${esc(x)}</th>`).join("")+"</tr>";
+  for(const t of tgl)for(const u of data.users){
+    const izin=r.detail.find(d=>d[0]===t&&d[2]===u.nip&&d[1]==="-"&&cuti.includes(d[4]));
+    h+="<tr>"+td(t)+td(esc(u.nama))+sesi.map(n=>{
+      const p=r.detail.find(d=>d[0]===t&&d[2]===u.nip&&d[4]===n&&d[1]!=="-");
+      if(p)return td("<b>"+esc(p[1].slice(0,5))+"</b>");
+      const k=ket.find(x=>x[0]===t&&x[1]===u.nip&&x[2]===n),i=matriks.push([t,u.nip,n,k?k[3]:""])-1;
+      return td(`<button type="button" data-k="${i}" style="color:${k?"#b45309":izin?"#7c3aed":"#94a3b8"}">${esc(k?k[3]:izin?izin[4]:"+ isi")}</button>`);
+    }).join("")+"</tr>";
+  }
+  $("mTabel").innerHTML=data.users.length?h:"<tr><td>Belum ada pegawai</td></tr>";
+}
+renderAdminAttendance=()=>{if(pass)gambarMatriks().catch(gagal)};
+["mMode","mTgl","mBln"].forEach(i=>$(i).onchange=renderAdminAttendance);
+$("mTabel").onclick=e=>{
+  const b=e.target.closest("[data-k]");if(!b)return;
+  const [tanggal,nip,sesi,lama]=matriks[b.dataset.k],isi=prompt("Keterangan (kosongkan untuk menghapus):",lama);
+  if(isi!==null)kerja(async()=>{await adm("saveKet",{tanggal,nip,sesi,ket:isi.trim()});await gambarMatriks();say("Keterangan tersimpan","success")});
+};
+
+const kartu=$("statTotalUsers").parentElement.parentElement;kartu.style.cursor="pointer";
+kartu.onclick=()=>{
+  document.body.insertAdjacentHTML("beforeend",`<div id="daftarPeg" class="fixed inset-0 flex items-center justify-center p-4" style="background:rgba(0,0,0,.6);z-index:2000"><div class="bg-white text-slate-800 rounded-2xl p-4 w-full max-w-sm" style="max-height:80vh;overflow:auto"><h3 class="font-bold">Daftar pegawai (${data.users.length})</h3><ol class="text-sm" style="list-style:decimal;padding-left:20px">${data.users.map(u=>`<li class="py-1 border-b"><b>${esc(u.nama)}</b><br><span class="text-xs">${esc(u.nip)} • ${esc(u.jabatan||"-")}</span></li>`).join("")}</ol><button type="button" class="${B}">Tutup</button></div></div>`);
+  const m=$("daftarPeg");m.onclick=e=>{if(e.target===m||e.target.tagName==="BUTTON")m.remove()};
+};
+
+const petaLama=initUserMiniMap;
+initUserMiniMap=()=>{petaLama();if(!userMap)return;userMarker.bindTooltip("Posisi Anda",{permanent:true});userOfficeCircle.bindTooltip(esc(appState.office.name));
+  userMap.fitBounds(userOfficeCircle.getBounds().extend(userMarker.getLatLng()),{padding:[30,30],maxZoom:18})};
+let pantau=null;
+const berhenti=()=>{if(pantau!==null)navigator.geolocation.clearWatch(pantau);pantau=null};
+const masukLama=masukUser,keluarLama=keluar;
+masukUser=async u=>{await masukLama(u);berhenti();pantau=navigator.geolocation.watchPosition(p=>{
+  appState.userPos={lat:p.coords.latitude,lng:p.coords.longitude};terdekat();updateUserGPSUI();
+  if(userMarker)userMarker.setLatLng([p.coords.latitude,p.coords.longitude]);
+},()=>say("Lokasi tidak terbaca, aktifkan GPS","error"),{enableHighAccuracy:true,maximumAge:5000})};
+keluar=()=>{berhenti();keluarLama()};
 try{const u=JSON.parse(localStorage.getItem("sesiPresensi"));if(u)masukUser(u).catch(gagal)}catch(e){}
 })();
 </script>
