@@ -80,7 +80,7 @@ function doPost(e) {
     if (q.action === 'versi') return out({ok: true, v: CacheService.getScriptCache().get('versi') || '0'});
     lock.waitLock(20000);
     const hasil = ({login: login, logout: logout, absen: absen, info: info, ajukan: ajukan}[q.action] || admin)(q);
-    if (['data', 'rekap', 'info', 'login', 'logout'].indexOf(q.action) < 0) tandaiBerubah();
+    if (['data', 'rekap', 'info', 'login', 'logout', 'sesiAdmin', 'keluarAdmin'].indexOf(q.action) < 0) tandaiBerubah();
     return out(Object.assign({ok: true}, hasil));
   } catch (err) {
     return out({ok: false, error: err.message});
@@ -111,7 +111,16 @@ const validFace = f => Array.isArray(f) && f.length === 128 && f.every(Number.is
 
 function admin(q) {
   const secret = PropertiesService.getScriptProperties().getProperty('ADMIN_PASS');
-  guard('admin', secret && q.pass === secret);
+  if (!secret) fail('ADMIN_PASS belum dibuat');
+  // Sesi admin 30 hari; batal jika logout atau ADMIN_PASS diganti
+  const props = PropertiesService.getScriptProperties();
+  const tanda = exp => 'T.' + exp + '.' + hash(secret + exp, props.getProperty('ADMIN_EPOCH') || '0');
+  if (String(q.pass).indexOf('T.') === 0) {
+    const exp = Number(String(q.pass).split('.')[1]);
+    if (!(exp > Date.now()) || q.pass !== tanda(exp)) fail('Sesi berakhir, silakan login lagi');
+  } else guard('admin', q.pass === secret);
+  if (q.action === 'sesiAdmin') return {token: tanda(Date.now() + 30 * 864e5)};
+  if (q.action === 'keluarAdmin') { props.setProperty('ADMIN_EPOCH', String(Date.now())); return {}; }
 
   if (q.action === 'hapusLogo') {
     gantiLogo('');
