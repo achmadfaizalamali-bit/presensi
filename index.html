@@ -1482,7 +1482,7 @@
     </script>
 <script>
 (()=>{
-const API_URL = "https://script.google.com/macros/s/AKfycbz4Z4tBLdrb8l0im2s44hSoSKVEgeKY28AE86X1OgHS8IgXh4w29tm3wnx93DYQuA/exec";
+const API_URL = "TEMPEL_URL_WEB_APP_APPS_SCRIPT";
 const MODELS="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model/";
 const $=id=>document.getElementById(id);
 const esc=x=>String(x).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
@@ -1759,9 +1759,9 @@ masukUser=async u=>{await masukLama(u);berhenti();pantau=navigator.geolocation.w
 },()=>say("Lokasi tidak terbaca, aktifkan GPS","error"),{enableHighAccuracy:true,maximumAge:5000})};
 keluar=()=>{berhenti();keluarLama()};
 // ---- daftar pegawai di panel utama
-$("mTabel").closest("section").insertAdjacentHTML("beforebegin",`<section id="secPeg" class="bg-white rounded-2xl p-3 border"><h3 class="font-bold text-sm">Daftar pegawai</h3><button type="button" id="btnBaru" class="${B}">+ Tambah pegawai</button></section>`);
+$("adminQuickTabUsers").insertAdjacentHTML("afterbegin",`<input id="cariPeg" type="search" placeholder="Cari nama pegawai" class="${C}"><button type="button" id="btnBaru" class="${B}">+ Tambah pegawai</button>`);
 const form=$("adminUserForm"),daftar=$("adminUsersList");
-form.classList.add("hidden");$("secPeg").append(form,daftar);
+form.classList.add("hidden");$("cariPeg").oninput=()=>renderAdminUsers();
 const bukaForm=()=>{form.classList.remove("hidden");form.scrollIntoView({behavior:"smooth"})};
 $("btnBaru").onclick=()=>{resetUserForm();$("userNipInput").readOnly=false;$("uPin").placeholder="Password/PIN 6-12 angka";bukaForm()};
 const ubahLama=editAdminUser;
@@ -1769,7 +1769,8 @@ editAdminUser=id=>{ubahLama(id);$("userNipInput").readOnly=true;$("uPin").value=
 renderAdminUsers=()=>{
   $("statTotalUsers").textContent=appState.users.length;
   const t=(a,id,label,warna)=>`<button type="button" data-a="${a}" data-id="${id}" class="px-3 py-1 rounded-lg text-xs font-bold text-white" style="background:${warna}">${label}</button>`;
-  daftar.innerHTML=appState.users.map(u=>`<div class="py-2 border-b"><p class="text-sm font-bold">${esc(u.name)}</p><p class="text-xs">${esc(u.role||"-")} • NIP. ${esc(u.nip)}</p><div class="flex gap-2 mt-1">${t("edit",u.id,"Edit","#2563eb")}${t("pin",u.id,"Ubah password","#b45309")}${t("hapus",u.id,"Hapus","#dc2626")}</div></div>`).join("")||'<p class="text-xs">Belum ada pegawai.</p>';
+  const q=$("cariPeg").value.trim().toLowerCase();
+  daftar.innerHTML=appState.users.filter(u=>u.name.toLowerCase().includes(q)).map(u=>`<div class="py-2 border-b"><p class="text-sm font-bold">${esc(u.name)}</p><p class="text-xs">${esc(u.role||"-")} • NIP. ${esc(u.nip)}</p><div class="flex gap-2 mt-1">${t("edit",u.id,"Edit","#2563eb")}${t("pin",u.id,"Ubah password","#b45309")}${t("hapus",u.id,"Hapus","#dc2626")}</div></div>`).join("")||'<p class="text-xs">'+(q?"Nama tidak ditemukan.":"Belum ada pegawai.")+'</p>';
 };
 daftar.onclick=e=>{
   const b=e.target.closest("[data-a]");if(!b)return;
@@ -1782,6 +1783,18 @@ daftar.onclick=e=>{
     await adm("saveUser",{isNew:false,nip:u.nip,nama:u.name,jabatan:u.role,pin,face:null});say("Password "+u.name+" diganti","success");
   });
 };
+// ---- menu tetap di bawah, tanpa scroll
+const kartuMenu=[...$("adminPage").querySelectorAll("h2")].find(h=>h.textContent.includes("Pengelolaan Cepat"));
+(kartuMenu.closest("section")||kartuMenu.parentElement.parentElement.parentElement).classList.add("hidden");
+document.head.insertAdjacentHTML("beforeend",`<style>#menuTetap{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:min(100%,480px);z-index:40;display:grid;grid-template-columns:repeat(4,1fr);background:#fff;border-top:1px solid #e2e8f0;padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+#menuTetap button{font-size:11px;font-weight:700;padding:6px 2px;color:#334155}#menuTetap span{display:block;font-size:20px}
+#adminPage main{padding-bottom:90px}#adminQuickModal>div{height:88vh;height:88dvh}
+#quickTabs{display:grid;grid-template-columns:repeat(4,1fr);overflow:visible;padding-inline:8px;gap:4px}#quickTabs button{min-width:0;flex-direction:column;padding:6px 2px;font-size:10px;gap:2px}</style>`);
+$("tabBtnAdminIzin").parentElement.id="quickTabs";
+$("adminPage").insertAdjacentHTML("beforeend",`<nav id="menuTetap">${[["izin","📝","Izin/Cuti"],["sesi","⏰","Sesi Absen"],["users","👥","Data User"],["brand","🏢","Kantor"]].map(m=>`<button type="button" data-m="${m[0]}"><span>${m[1]}</span>${m[2]}</button>`).join("")}</nav>`);
+$("menuTetap").onclick=e=>{const b=e.target.closest("[data-m]");if(b)openAdminQuickModal(b.dataset.m)};
+const gantiTab=switchAdminQuickTab;switchAdminQuickTab=t=>{gantiTab(t);$("quickTabs").nextElementSibling.scrollTop=0};
+const tutupLama=closeAdminQuickModal;closeAdminQuickModal=()=>{resetUserForm();form.classList.add("hidden");tutupLama()};
 try{const u=JSON.parse(localStorage.getItem("sesiPresensi"));if(u)masukUser(u).catch(gagal)}catch(e){}
 })();
 </script>
