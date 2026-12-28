@@ -1482,7 +1482,7 @@
     </script>
 <script>
 (()=>{
-const API_URL = "https://script.google.com/macros/s/AKfycbzRyvTuBiRwnG2Gr9VhNUlb-SDr9EWVUhaBOpTVPvuxIre3_oknx5M7APIXgWORXg/exec";
+const API_URL = "TEMPEL_URL_WEB_APP_APPS_SCRIPT";
 const MODELS="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model/";
 const $=id=>document.getElementById(id);
 const esc=x=>String(x).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
@@ -1568,7 +1568,7 @@ async function api(b){
   if(!j.ok){if(j.error.startsWith("Sesi berakhir"))keluar();throw new Error(j.error)}return j;
 }
 const adm=(action,x={})=>api({action,pass,...x});
-const kerja=async fn=>{if(sibuk)return;sibuk=true;try{await fn()}catch(e){gagal(e)}finally{sibuk=false}};
+const kerja=async fn=>{if(sibuk){say("Mohon tunggu, proses sebelumnya belum selesai");return}sibuk=true;try{await fn()}catch(e){gagal(e)}finally{sibuk=false}};
 Object.assign(appState,{users:[],attendanceRecords:[],leaveRequests:[],sessions:[]});
 async function kamera(v){
   v.srcObject=cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user"}});v.classList.remove("hidden");await v.play();
@@ -1582,7 +1582,7 @@ async function scan(id){
 const sesiDari=(n,jam={})=>n.map(x=>({id:x,name:x,start:jam[x]?.start||"00:00",end:jam[x]?.end||"23:59"}));
 function tampil(id){["loginPage","userPage","adminPage"].forEach(p=>$(p).classList.toggle("hidden",p!==id))}
 function keluar(){token=null;pass="";matikan();try{localStorage.removeItem("sesiPresensi");localStorage.removeItem("sesiAdmin")}catch(e){}appState.currentUser=null;tampil("loginPage")}
-logout=()=>kerja(async()=>{const t=token,p=pass;keluar();if(t)await api({action:"logout",token:t});if(p)await api({action:"keluarAdmin",pass:p})});
+logout=()=>{const t=token,p=pass;keluar();(async()=>{if(t)await api({action:"logout",token:t});if(p)await api({action:"keluarAdmin",pass:p})})().catch(gagal)};
 
 // ---- karyawan
 function terdekat(){
@@ -1601,7 +1601,7 @@ async function muatUser(){
   appState.leaveRequests=r.izin.map(z=>({name:nama,type:z.jenis,date:z.mulai,reason:esc(z.alasan),status:z.status,proof:z.bukti||null}));
   terdekat();initUserDashboard();
 }
-refreshUserMapAndGPS=()=>kerja(async()=>{const c=await gps();appState.userPos={lat:c.latitude,lng:c.longitude};terdekat();updateUserGPSUI();initUserMiniMap();say("Lokasi diperbarui, akurasi ±"+Math.round(c.accuracy)+" m")});
+refreshUserMapAndGPS=()=>(async()=>{const c=await gps();appState.userPos={lat:c.latitude,lng:c.longitude};terdekat();updateUserGPSUI();initUserMiniMap();say("Lokasi diperbarui, akurasi ±"+Math.round(c.accuracy)+" m")})().catch(gagal);
 async function masukUser(u){token=u.token;appState.currentUser={name:u.nama,role:"user"};tampil("userPage");await muatUser();refreshUserMapAndGPS()}
 handleLogin=e=>{e.preventDefault();kerja(async()=>{
   const u=$("loginUsername").value.trim(),p=$("loginPassword").value;
@@ -1622,7 +1622,7 @@ confirmAttendance=()=>kerja(async()=>{
 });
 submitLeaveRequest=e=>{e.preventDefault();kerja(async()=>{
   const mulai=$("leaveDate").value;
-  await api({action:"ajukan",token,jenis:$("leaveType").value,mulai,selesai:$("leaveEnd").value||mulai,alasan:$("leaveReason").value.trim(),bukti:$("leaveType").value==="Sakit"&&appState.sickProofDataUrl||""});
+  await api({action:"ajukan",token,jenis:$("leaveType").value,mulai,selesai:$("leaveEnd").value||mulai,alasan:$("leaveReason").value.trim(),bukti:appState.sickProofDataUrl||""});
   $("leaveForm").reset();clearSickProof();await muatUser();say("Pengajuan terkirim","success");
 })};
 const bukaFoto=openPhotoModal;
@@ -1634,10 +1634,10 @@ async function muatAdmin(){
   const l=data.lokasi[0];if(l)appState.office={name:l.nama,lat:+l.lat,lng:+l.lng,radius:+l.radius};
   appState.sessions=sesiDari(data.sesi,data.jam);
   appState.users=data.users.map((u,i)=>({id:i+1,name:u.nama,nip:u.nip,role:u.jabatan,username:u.nip}));
-  appState.attendanceRecords=data.presensi.map((p,i)=>({id:i,name:p.nama,date:p.tanggal,time:String(p.waktu).slice(11,16),sessionId:p.jenis,sessionName:p.jenis,
+  appState.attendanceRecords=data.presensi.map((p,i)=>({id:i,name:p.nama.replace(/'/g,"’"),date:p.tanggal,time:String(p.waktu).slice(11,16),sessionId:p.jenis,sessionName:p.jenis,
     status:String(p.waktu).slice(11,16)>(data.jam[p.jenis]?.end||"23:59")?"Terlambat":"Tepat Waktu",distance:p.jarak,officeName:p.lokasi,photo:p.foto}));
   ids=data.izin.map(z=>z.id);
-  appState.leaveRequests=data.izin.map((z,i)=>({id:i,name:z.nama,type:z.jenis,date:z.mulai+(z.selesai!==z.mulai?" s.d. "+z.selesai:""),reason:esc(z.alasan),status:z.status,proof:z.bukti||null}));
+  appState.leaveRequests=data.izin.map((z,i)=>({id:i,name:z.nama.replace(/'/g,"’"),type:z.jenis,date:z.mulai+(z.selesai!==z.mulai?" s.d. "+z.selesai:""),reason:esc(z.alasan),status:z.status,proof:z.bukti||null}));
 }
 function isiAdmin(){renderAdminUsers();renderAdminLeaves();renderAdminSessions();updateSessionFilterOptions();renderAdminAttendance();
   $("appNameInput").value=data.kantor.nama||appState.appName;$("kAlamat").value=data.kantor.alamat}
@@ -1737,6 +1737,7 @@ function isiHari(r,t,nip){
   return {izin:izin?KODE[izin[4]]:"",sesi};
 }
 async function gambarMatriks(){
+  $("statTotalLogs").textContent=appState.attendanceRecords.length;
   const hari=$("mMode").value==="hari",bln=hari?$("mTgl").value.slice(0,7):$("mBln").value;
   $("mTgl").classList.toggle("hidden",!hari);$("mBln").classList.toggle("hidden",hari);
   if(!bln)return;
@@ -1835,8 +1836,9 @@ const tutupLama=closeAdminQuickModal;closeAdminQuickModal=()=>{resetUserForm();f
 // ---- pembaruan otomatis tiap 10 detik
 let versiLama=null,muatTerakhir=0,memantau=false;
 async function perbarui(){
+  if(new Date().toLocaleDateString("sv")!==TODAY_STR)return location.reload();
   if(memantau||sibuk||document.hidden||!(token||pass)||cameraStream?.active)return;
-  if(document.activeElement?.matches("input,select,textarea")||!form.classList.contains("hidden"))return;
+  if(document.activeElement?.matches("input:not([type=date]):not([type=month]),textarea")||!form.classList.contains("hidden"))return;
   memantau=true;
   try{
     const {v}=await api({action:"versi"});
@@ -1849,6 +1851,17 @@ async function perbarui(){
 }
 setInterval(perbarui,10000);
 document.addEventListener("visibilitychange",perbarui);
+const bersih=resetUserForm;resetUserForm=()=>{bersih();form.classList.add("hidden");$("userNipInput").readOnly=false};
+$("btnBaru").onclick=()=>{resetUserForm();$("uPin").placeholder="Password/PIN 6-12 angka";$("btnCancelEditUser").classList.remove("hidden");bukaForm()};
+addNewSession=()=>{let n=1;while(appState.sessions.some(x=>x.name==="Sesi "+n))n++;appState.sessions.push({id:"Sesi "+n,name:"Sesi "+n,start:"12:00",end:"13:00"});persistSessions()};
+toggleSickProofField=()=>$("sickProofWrapper").classList.remove("hidden");toggleSickProofField();
+handleSickProofPreview=e=>{const f=e.target.files[0];if(!f)return;kerja(async()=>{
+  const baca=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(b)});
+  let url=await baca(f);const gambar=f.type.startsWith("image/");
+  if(gambar){const i=await muatGambar(url),k=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext("2d").drawImage(i,0,0,c.width,c.height);url=c.toDataURL("image/jpeg",.75)}
+  else if(f.type!=="application/pdf"||f.size>3e6){clearSickProof();throw new Error("Bukti harus JPG, PNG, atau PDF maksimal 3 MB")}
+  appState.sickProofDataUrl=url;$("sickProofPreviewImg").src=gambar?url:"";$("sickProofPreviewImg").classList.toggle("hidden",!gambar);$("sickProofPreviewBox").classList.remove("hidden");say("Bukti siap dikirim");
+})};
 try{
   const a=localStorage.getItem("sesiAdmin"),u=JSON.parse(localStorage.getItem("sesiPresensi"));
   if(a){pass=a;tampil("adminPage");muatAdmin().then(()=>{initAdminDashboard();isiAdmin()}).catch(gagal)}
