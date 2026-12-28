@@ -75,15 +75,22 @@ function folderFoto() {
 function doPost(e) {
   const lock = LockService.getScriptLock();
   try {
-    lock.waitLock(20000);
     const q = JSON.parse(e.postData.contents);
-    return out(Object.assign({ok: true}, ({login: login, logout: logout, absen: absen, info: info, ajukan: ajukan}[q.action] || admin)(q)));
+    // Cek perubahan: ringan, tanpa antrean kunci
+    if (q.action === 'versi') return out({ok: true, v: CacheService.getScriptCache().get('versi') || '0'});
+    lock.waitLock(20000);
+    const hasil = ({login: login, logout: logout, absen: absen, info: info, ajukan: ajukan}[q.action] || admin)(q);
+    if (['data', 'rekap', 'info', 'login', 'logout'].indexOf(q.action) < 0) tandaiBerubah();
+    return out(Object.assign({ok: true}, hasil));
   } catch (err) {
     return out({ok: false, error: err.message});
   } finally {
     lock.releaseLock();
   }
 }
+const tandaiBerubah = () => CacheService.getScriptCache().put('versi', String(Date.now()), 21600);
+// Berjalan otomatis jika isi Sheet diedit manual
+function onEdit() { tandaiBerubah(); }
 const out = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 const sheet = n => SpreadsheetApp.getActive().getSheetByName(n);
 const rows = n => sheet(n).getDataRange().getValues().slice(1)

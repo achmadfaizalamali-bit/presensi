@@ -1482,7 +1482,7 @@
     </script>
 <script>
 (()=>{
-const API_URL = "https://script.google.com/macros/s/AKfycbz4Z4tBLdrb8l0im2s44hSoSKVEgeKY28AE86X1OgHS8IgXh4w29tm3wnx93DYQuA/exec";
+const API_URL = "TEMPEL_URL_WEB_APP_APPS_SCRIPT";
 const MODELS="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model/";
 const $=id=>document.getElementById(id);
 const esc=x=>String(x).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
@@ -1795,6 +1795,23 @@ $("adminPage").insertAdjacentHTML("beforeend",`<nav id="menuTetap">${[["izin","ð
 $("menuTetap").onclick=e=>{const b=e.target.closest("[data-m]");if(b)openAdminQuickModal(b.dataset.m)};
 const gantiTab=switchAdminQuickTab;switchAdminQuickTab=t=>{gantiTab(t);$("quickTabs").nextElementSibling.scrollTop=0};
 const tutupLama=closeAdminQuickModal;closeAdminQuickModal=()=>{resetUserForm();form.classList.add("hidden");tutupLama()};
+// ---- pembaruan otomatis tiap 10 detik
+let versiLama=null,muatTerakhir=0,memantau=false;
+async function perbarui(){
+  if(memantau||sibuk||document.hidden||!(token||pass)||cameraStream?.active)return;
+  if(document.activeElement?.matches("input,select,textarea")||!form.classList.contains("hidden"))return;
+  memantau=true;
+  try{
+    const {v}=await api({action:"versi"});
+    if(v!==versiLama||Date.now()-muatTerakhir>300000){
+      if(pass){await muatAdmin();renderAdminUsers();renderAdminLeaves();renderAdminSessions();updateSessionFilterOptions();renderAdminAttendance()}
+      else await muatUser();
+      versiLama=v;muatTerakhir=Date.now();
+    }
+  }catch(e){console.warn(e.message)}finally{memantau=false}
+}
+setInterval(perbarui,10000);
+document.addEventListener("visibilitychange",perbarui);
 try{const u=JSON.parse(localStorage.getItem("sesiPresensi"));if(u)masukUser(u).catch(gagal)}catch(e){}
 })();
 </script>
