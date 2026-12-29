@@ -1708,7 +1708,7 @@ document.querySelectorAll("[data-unduh]").forEach(b=>b.onclick=()=>kerja(async()
 // ---- geleng kepala, rekap matriks, peta langsung
 async function geleng(id){
   await ready;let a=false,b=false;const akhir=Date.now()+20000;
-  say("Hadap kamera, lalu gelengkan kepala ke kiri dan kanan");
+  say("Hadap kamera, lalu gelengkan kepala ke kiri dan kanan, pastikan wajah tetap terlihat");
   while(Date.now()<akhir){
     if(!cameraStream?.active)throw new Error("Pemindaian dibatalkan");
     const f=await faceapi.detectSingleFace($(id),new faceapi.TinyFaceDetectorOptions({inputSize:224})).withFaceLandmarks();
