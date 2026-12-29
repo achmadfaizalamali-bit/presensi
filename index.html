@@ -43,7 +43,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <!-- jsPDF & AutoTable untuk Ekspor PDF -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js"></script>
     <style>
         body {
             font-family: 'Inter', system-ui, sans-serif;
@@ -1482,7 +1482,7 @@
     </script>
 <script>
 (()=>{
-const API_URL = "https://script.google.com/macros/s/AKfycbzRyvTuBiRwnG2Gr9VhNUlb-SDr9EWVUhaBOpTVPvuxIre3_oknx5M7APIXgWORXg/exec";
+const API_URL = "TEMPEL_URL_WEB_APP_APPS_SCRIPT";
 const MODELS="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model/";
 const $=id=>document.getElementById(id);
 const esc=x=>String(x).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
@@ -1533,7 +1533,7 @@ const EKSPOR={
     y=Math.max(y,bawah);d.setLineWidth(.8);d.line(14,y,w-14,y);y+=8;sisi=14;tulis(l.judul,12,"bold");
     d.autoTable({startY:y,head:[l.head],body:l.rows,theme:"grid",styles:lebar?{fontSize:5,cellPadding:.4}:{fontSize:8},columnStyles:lebar?{0:{cellWidth:28}}:{},margin:{left:lebar?7:14,right:lebar?7:14},headStyles:{fillColor:[16,27,61]}});
     if(l.libur.length)d.autoTable({head:[HEAD_LIBUR],body:l.libur,styles:{fontSize:8},headStyles:{fillColor:[214,61,74]}});
-    d.save(l.file+".pdf");
+    unduh(d.output("blob"),l.file+".pdf");
   },
   async xlsx(l,g){
     const b=new ExcelJS.Workbook(),s=b.addWorksheet("Laporan"),n=l.head.length;
@@ -1560,7 +1560,7 @@ const EKSPOR={
     unduh(await D.Packer.toBlob(new D.Document({sections:[{properties:l.head.length>12?{page:{size:{orientation:D.PageOrientation.LANDSCAPE},margin:{left:300,right:300}}}:{},children:isi}]})),l.file+".docx");
   }
 };
-function unduh(blob,nama){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=nama;a.click()}
+function unduh(blob,nama){const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=nama;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 const muatGambar=src=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error("Gambar tidak bisa dibaca"));i.src=src});
 
 async function api(b){
@@ -1640,7 +1640,8 @@ async function muatAdmin(){
   appState.leaveRequests=data.izin.map((z,i)=>({id:i,name:z.nama.replace(/'/g,"’"),type:z.jenis,date:z.mulai+(z.selesai!==z.mulai?" s.d. "+z.selesai:""),reason:esc(z.alasan),status:z.status,proof:z.bukti||null}));
 }
 function isiAdmin(){renderAdminUsers();renderAdminLeaves();renderAdminSessions();updateSessionFilterOptions();renderAdminAttendance();
-  $("appNameInput").value=data.kantor.nama||appState.appName;$("kAlamat").value=data.kantor.alamat}
+  $("appNameInput").value=data.kantor.nama||appState.appName;$("kAlamat").value=data.kantor.alamat;lihatLogo()}
+function lihatLogo(){const l=data.kantor.logo;$("logoView").classList.toggle("hidden",!l);if(l)$("logoView").src=l}
 const segar=async()=>{await muatAdmin();isiAdmin()};
 updateLeaveStatus=(id,status)=>kerja(async()=>{await adm("putus",{id:ids[id],status});await segar()});
 persistSessions=()=>kerja(async()=>{
@@ -1656,7 +1657,8 @@ saveAppName=e=>{e.preventDefault();kerja(async()=>{
   if(f){const url=URL.createObjectURL(f),i=await muatGambar(url),k=Math.min(1,300/Math.max(i.width,i.height)),c=document.createElement("canvas");
     c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext("2d").drawImage(i,0,0,c.width,c.height);logo=c.toDataURL("image/png")}
   await adm("saveKantor",{nama,alamat:$("kAlamat").value.trim(),logo});
-  appState.appName=nama;try{localStorage.setItem("presensi_app_name",nama)}catch(x){}applyAppName();await segar();say("Data kantor tersimpan","success");
+  if(logo&&!data.kantor.logo){await muatAdmin();if(!data.kantor.logo)throw new Error("Logo tidak tersimpan. Perbarui Code.gs, jalankan setup, lalu deploy New version")}
+  appState.appName=nama;try{localStorage.setItem("presensi_app_name",nama)}catch(x){}applyAppName();await segar();$("kLogo").value="";say(data.kantor.logo?"Data kantor dan logo tersimpan":"Data kantor tersimpan (belum ada logo)","success");
 })};
 saveAdminUser=e=>{e.preventDefault();kerja(async()=>{
   const lama=appState.users.find(u=>u.id==$("editUserId").value),nip=$("userNipInput").value.trim();
@@ -1680,7 +1682,7 @@ $("btnFace").onclick=()=>kerja(async()=>{
   if(a.some(x=>faceapi.euclideanDistance(x,a[0])>0.45))throw new Error("Rekaman tidak konsisten, ulangi");
   wajah=a[0].map((_,i)=>(a[0][i]+a[1][i]+a[2][i])/3);matikan();$("uVid").classList.add("hidden");say("Wajah terekam","success");
 });
-$("appNameInput").insertAdjacentHTML("afterend",`<input id="kAlamat" required placeholder="Alamat kantor" class="${C}"><label class="text-xs">Logo kop (PNG/JPG)<input id="kLogo" type="file" accept="image/png,image/jpeg" class="${C}"></label>`);
+$("appNameInput").insertAdjacentHTML("afterend",`<input id="kAlamat" required placeholder="Alamat kantor" class="${C}"><img id="logoView" alt="Logo tersimpan" class="hidden" style="max-height:80px;margin:4px auto"><label class="text-xs">Logo kop (PNG/JPG)<input id="kLogo" type="file" accept="image/png,image/jpeg" class="${C}"></label>`);
 $("adminPage").querySelector("main").insertAdjacentHTML("beforeend",`<section class="bg-white rounded-2xl p-4 border"><h3 class="font-bold text-sm">Laporan berkop</h3><input id="bulan" type="month" class="${C}" value="${TODAY_STR.slice(0,7)}"><select id="jenisLap" class="${C}"><option value="bulan">Bulanan per hari</option><option value="rekap">Rekap per karyawan</option><option value="detail">Detail presensi</option></select><div class="flex gap-2">${[["pdf","PDF"],["xlsx","Excel"],["doc","Word"]].map(x=>`<button type="button" data-unduh="${x[0]}" class="${B}">${x[1]}</button>`).join("")}</div></section>`);
 document.querySelectorAll("[data-unduh]").forEach(b=>b.onclick=()=>kerja(async()=>{
   const bulan=$("bulan").value,j=$("jenisLap").value,r=await adm("rekap",{bulan}),k=r.kantor;
