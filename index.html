@@ -1701,7 +1701,7 @@ document.querySelectorAll("[data-unduh]").forEach(b=>b.onclick=()=>kerja(async()
     head=j==="rekap"?["NIP","Nama","Hadir","Lengkap","Tidak lengkap","Cuti","Sakit","Izin pribadi","Dinas luar"]:["Tanggal","Jam","NIP","Nama","Jenis","Lokasi","Jarak (m)"];
     rows=r[j];
   }
-  await EKSPOR[b.dataset.unduh]({head,rows,kantor:k,libur:r.libur,judul,file:j+"-presensi-"+bulan},k.logo?await muatGambar(k.logo):null);
+  await EKSPOR[b.dataset.unduh]({head,rows,kantor:k,libur:r.libur,judul,file:j+"-presensi-"+bulan},k.logo?await muatGambar(k.logo).then(i=>({w:i.naturalWidth,h:i.naturalHeight})):null);
 }));
 // ---- geleng kepala, rekap matriks, peta langsung
 async function geleng(id){
